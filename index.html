@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChoreBank</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ChoreBank" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#059669" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23059669'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' fill='white' font-size='18' font-weight='bold'%3ECB%3C/text%3E%3C/svg%3E" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" />
+  <style>
+    *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+    body{margin:0;background:#f0fdf4;font-family:'Nunito',sans-serif}
+    input,button{font-family:inherit}
+    ::-webkit-scrollbar{display:none}
+    .cbpulse{animation:cbp .55s ease}
+    @keyframes cbp{0%{transform:scale(1)}35%{transform:scale(1.045)}100%{transform:scale(1)}}
+    .cbrise{animation:cbr .32s ease both}
+    @keyframes cbr{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  </style>
+</head>
+<body>
+<div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#f0fdf4;color:#059669;font-size:18px;font-weight:700;font-family:sans-serif">Loading ChoreBank...</div></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+/* ================================================================
+   EMOJI — all defined via Unicode code points, charset-independent
+   ================================================================ */
+const sfc = String.fromCodePoint;
+const E = {
+  pig:     sfc(0x1F437),           // pig face
+  money:   sfc(0x1F4B0),           // money bag
+  lock:    sfc(0x1F512),           // lock
+  trend:   sfc(0x1F4C8),           // chart trending up
+  check:   sfc(0x2705),            // white check mark
+  clock:   sfc(0x23F0),            // alarm clock
+  coin:    sfc(0x1FA99),           // coin
+  hist:    sfc(0x1F4CB),           // clipboard
+  down:    sfc(0x2B07,0xFE0F),     // down arrow
+  gift:    sfc(0x1F381),           // gift
+  target:  sfc(0x1F3AF),           // direct hit
+  people:  sfc(0x1F465),           // two people
+  cal:     sfc(0x1F4C5),           // calendar
+  zap:     sfc(0x26A1),            // lightning
+  gear:    sfc(0x2699,0xFE0F),     // gear
+  pencil:  sfc(0x270F,0xFE0F),     // pencil
+  trash:   sfc(0x1F5D1,0xFE0F),    // wastebasket
+  spark:   sfc(0x2728),            // sparkles
+  cash:    sfc(0x1F4B5),           // banknote
+  party:   sfc(0x1F389),           // party popper
+  close:   "\u00D7",               // multiplication sign (x)
+};
+
+const CHORE_EMOJIS = [
+  sfc(0x1F6CF,0xFE0F), sfc(0x1F5D1,0xFE0F), sfc(0x1F37D,0xFE0F),
+  sfc(0x1F9F9),        sfc(0x1F415),         sfc(0x1F9BA),
+  sfc(0x1F4DA),        sfc(0x1F331),         sfc(0x1F697),
+  sfc(0x1F9B7),        sfc(0x1F9FD),         sfc(0x267B,0xFE0F),
+  sfc(0x1F373),        sfc(0x1FA9F),         sfc(0x1F455),
+  sfc(0x2B50),         sfc(0x1F3C0),         sfc(0x1F3A8),
+  sfc(0x1FAB4),        sfc(0x1F9E6),         sfc(0x1F4A7),
+  sfc(0x1F4E6),        sfc(0x1F333),         sfc(0x1F408),
+  // comments: bed,trash,plate,broom,dog,basket,books,seedling,car,tooth,sponge,recycle,
+  //           egg,window,shirt,star,basketball,art,plant,socks,water,box,tree,cat
+];
+
+const GOAL_EMOJIS = [
+  sfc(0x1F3AF), sfc(0x1F6B2), sfc(0x1F3AE), sfc(0x1F9F8),
+  sfc(0x1F4F1), sfc(0x1F45F), sfc(0x1F3B8), sfc(0x1F4BB),
+  sfc(0x1F381), sfc(0x26BD),  sfc(0x1F3C4), sfc(0x1F3A8),
+  sfc(0x1F680), sfc(0x1F98B), sfc(0x1F3AD),
+  // target,bike,game,bear, phone,shoe,guitar,laptop, gift,soccer,surf,art, rocket,butterfly,masks
+];
+
+const AVATARS = [
+  sfc(0x1F466), sfc(0x1F467), sfc(0x1F9D2), sfc(0x1F423),
+  sfc(0x1F981), sfc(0x1F42F), sfc(0x1F98A), sfc(0x1F43C),
+  sfc(0x1F428), sfc(0x1F438), sfc(0x1F916), sfc(0x1F47E),
+  // boy,girl,child,chick, lion,tiger,fox,panda, koala,frog,robot,alien
+];
+
+/* ================================================================
+   CONSTANTS & UTILS
+   ================================================================ */
+const STORAGE_KEY = "chorebank-mx-v3";
+const WEEK_MS     = 7 * 24 * 60 * 60 * 1000;
+
+const uid      = () => Math.random().toString(36).slice(2,10);
+const money    = n  => "MX$" + Math.max(0, Math.round(n)).toLocaleString();
+const fmtDate  = iso => new Date(iso).toLocaleDateString("es-MX",{month:"short",day:"numeric"}) + " \u00B7 " + new Date(iso).toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"});
+const fmtDay   = iso => new Date(iso).toLocaleDateString("es-MX",{month:"short",day:"numeric"});
+const calcBal  = txns => txns.reduce((s,t) => s + (t.type==="payout" ? -t.amount : t.amount), 0);
+
+const save = d => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch(e){} };
+const load = () => { try { const s=localStorage.getItem(STORAGE_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } };
+
+/* ================================================================
+   DEFAULT DATA
+   ================================================================ */
+const DEFAULT_DATA = {
+  parentPin: "1234",
+  activeKidId: "joey-1",
+  kids: [{
+    id: "joey-1", name: "Joey", avatar: AVATARS[0],
+    chores: [
+      { id:"jc1", name:"Make your bed",      value:10, emoji:CHORE_EMOJIS[0],  repeating:true, status:"available" },
+      { id:"jc2", name:"Take out the trash", value:20, emoji:CHORE_EMOJIS[1],  repeating:true, status:"available" },
+      { id:"jc3", name:"Do the dishes",      value:30, emoji:CHORE_EMOJIS[2],  repeating:true, status:"available" },
+      { id:"jc4", name:"Clean your room",    value:50, emoji:CHORE_EMOJIS[3],  repeating:true, status:"available" },
+      { id:"jc5", name:"Walk the dog",       value:25, emoji:CHORE_EMOJIS[4],  repeating:true, status:"available" },
+    ],
+    transactions: [],
+    goals: [{ id:"jg1", name:"Savings goal", target:500, emoji:GOAL_EMOJIS[0] }],
+    weeklyAllowance:0, allowanceLastPaid:null,
+    interestRate:0,    interestLastPaid:null,
+  }],
+};
+
+/* ================================================================
+   AUTO-PAY
+   ================================================================ */
+const processAutoPay = data => {
+  const now = Date.now();
+  let changed = false;
+  const events = [];
+  const kids = data.kids.map(k => {
+    let txns = [...k.transactions];
+    let patches = {};
+    if (k.weeklyAllowance > 0 && k.allowanceLastPaid && now - new Date(k.allowanceLastPaid).getTime() >= WEEK_MS) {
+      txns = [{ id:uid(), type:"allowance", amount:k.weeklyAllowance, label:"Weekly allowance", emoji:E.cal, date:new Date().toISOString() }, ...txns];
+      patches.allowanceLastPaid = new Date().toISOString();
+      events.push(k.name + " got their weekly allowance (" + money(k.weeklyAllowance) + ")");
+      changed = true;
+    }
+    if (k.interestRate > 0 && k.interestLastPaid && now - new Date(k.interestLastPaid).getTime() >= WEEK_MS) {
+      const bal = calcBal(txns);
+      if (bal > 0) {
+        const interest = Math.round(bal * k.interestRate / 100);
+        if (interest > 0) {
+          txns = [{ id:uid(), type:"interest", amount:interest, label:k.interestRate+"% savings bonus", emoji:E.trend, date:new Date().toISOString() }, ...txns];
+          patches.interestLastPaid = new Date().toISOString();
+          events.push(k.name + " earned a " + money(interest) + " savings bonus!");
+          changed = true;
+        }
+      }
+    }
+    return { ...k, ...patches, transactions:txns };
+  });
+  return { data: changed ? { ...data, kids } : data, events };
+};
+
+/* ── init from localStorage (synchronous) ── */
+let _initEvents = [];
+const _initData = () => {
+  const stored = load();
+  if (!stored) return DEFAULT_DATA;
+  const merged = { ...DEFAULT_DATA, ...stored };
+  const { data, events } = processAutoPay(merged);
+  _initEvents = events;
+  return data;
+};
+
+/* ================================================================
+   ROOT COMPONENT
+   ================================================================ */
+function ChoreBank() {
+  const [data, setData]             = useState(_initData);
+  const [mode, setMode]             = useState("kid");
+  const [parentAuthed, setParentAuthed] = useState(false);
+  const [showPin, setShowPin]       = useState(false);
+  const [toast, setToast]           = useState(null);
+  const toastQ   = useRef([]);
+  const toasting = useRef(false);
+  const cardRef  = useRef(null);
+  const drainRef = useRef(null);
+
+  drainRef.current = () => {
+    if (toasting.current || !toastQ.current.length) return;
+    toasting.current = true;
+    setToast(toastQ.current.shift());
+    setTimeout(() => { setToast(null); toasting.current = false; setTimeout(() => drainRef.current(), 200); }, 2800);
+  };
+  const toast$ = (msg, emoji) => { toastQ.current.push({msg, emoji:emoji||E.party}); drainRef.current(); };
+
+  useEffect(() => {
+    if (_initEvents.length) {
+      _initEvents.forEach((ev,i) => setTimeout(() => toast$(ev, E.cal), 800 + i*900));
+      _initEvents = [];
+    }
+  }, []);
+
+  useEffect(() => { save(data); }, [data]);
+
+  const pulseCard = () => {
+    cardRef.current?.classList.remove("cbpulse");
+    void cardRef.current?.offsetWidth;
+    cardRef.current?.classList.add("cbpulse");
+  };
+
+  const activeKid = data.kids.find(k => k.id === data.activeKidId) || data.kids[0];
+
+  const setActiveKid = id => setData(d => ({ ...d, activeKidId:id }));
+
+  const patchKid = (kidId, p) =>
+    setData(d => ({ ...d, kids:d.kids.map(k => k.id===kidId ? (typeof p==="function" ? p(k) : {...k,...p}) : k) }));
+
+  const markDone = choreId =>
+    setData(d => {
+      const c = d.kids.find(k=>k.id===d.activeKidId)?.chores.find(x=>x.id===choreId);
+      toast$("Sent for approval! " + (c?.emoji||""), E.check);
+      return {...d, kids:d.kids.map(k => k.id===d.activeKidId ? {...k, chores:k.chores.map(c => c.id===choreId ? {...c,status:"pending"} : c)} : k)};
+    });
+
+  const approveChore = choreId =>
+    setData(d => {
+      const kid = d.kids.find(k=>k.id===d.activeKidId);
+      const c = kid?.chores.find(x=>x.id===choreId);
+      if (!c) return d;
+      const txn = {id:uid(), type:"earn", amount:c.value, label:c.name, emoji:c.emoji, date:new Date().toISOString()};
+      toast$(kid.name + " earned " + money(c.value) + "!", E.party);
+      pulseCard();
+      return {...d, kids:d.kids.map(k => k.id===d.activeKidId ? {...k,
+        transactions:[txn,...k.transactions],
+        chores:k.chores.map(x => x.id===choreId ? {...x,status:c.repeating?"available":"archived"} : x),
+      } : k)};
+    });
+
+  const rejectChore = choreId =>
+    setData(d => ({...d, kids:d.kids.map(k => k.id===d.activeKidId ? {...k, chores:k.chores.map(c => c.id===choreId ? {...c,status:"available"} : c)} : k)}));
+
+  const addTxn = (type, amount, label, emoji) => {
+    const txn = {id:uid(), type, amount, label, emoji, date:new Date().toISOString()};
+    setData(d => ({...d, kids:d.kids.map(k => k.id===d.activeKidId ? {...k, transactions:[txn,...k.transactions]} : k)}));
+    pulseCard();
+  };
+
+  if (!activeKid) return null;
+  const balance = calcBal(activeKid.transactions);
+  const earned  = activeKid.transactions.filter(t=>t.type!=="payout").reduce((s,t)=>s+t.amount,0);
+
+  return (
+    <div className="min-h-screen bg-emerald-50 text-slate-800" style={{fontFamily:"'Nunito',sans-serif"}}>
+      <div className="max-w-lg mx-auto px-4 pb-24">
+
+        {/* HEADER */}
+        <header className="pt-6 pb-2 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white text-2xl grid place-items-center shadow-md">{E.pig}</div>
+            <div>
+              <div className="font-black text-lg leading-tight text-emerald-800">ChoreBank</div>
+              <div className="text-[11px] text-emerald-600 font-bold">pesos mexicanos</div>
+            </div>
+          </div>
+          <div className="flex rounded-full bg-white shadow-sm border border-emerald-100 p-1">
+            <button onClick={()=>setMode("kid")} className={"px-3 py-1 text-sm rounded-full font-black transition " + (mode==="kid" ? "bg-emerald-600 text-white" : "text-emerald-700")}>Kid</button>
+            <button onClick={()=>parentAuthed ? setMode("parent") : setShowPin(true)} className={"px-3 py-1 text-sm rounded-full font-black flex items-center gap-1 transition " + (mode==="parent" ? "bg-emerald-600 text-white" : "text-emerald-700")}>
+              {!parentAuthed && <span className="text-xs">{E.lock}</span>}Parent
+            </button>
+          </div>
+        </header>
+
+        {/* KID SWITCHER */}
+        {data.kids.length > 1 && (
+          <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
+            {data.kids.map(k => (
+              <button key={k.id} onClick={()=>setActiveKid(k.id)}
+                className={"flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-black whitespace-nowrap transition " + (data.activeKidId===k.id ? "bg-emerald-600 text-white" : "bg-white text-emerald-700 border border-emerald-200")}>
+                {k.avatar} {k.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* BALANCE CARD */}
+        <div ref={cardRef} className="mt-4 rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white p-6 shadow-xl shadow-emerald-200 relative overflow-hidden select-none">
+          <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-white/10 pointer-events-none" />
+          <div className="absolute right-4 top-20 w-20 h-20 rounded-full bg-white/10 pointer-events-none" />
+          <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center gap-1.5 text-emerald-50/90 text-sm font-bold">
+              {E.money} {activeKid.avatar} {activeKid.name}&rsquo;s Balance
+            </div>
+            {activeKid.interestRate > 0 && (
+              <div className="flex items-center gap-1 bg-white/20 rounded-full px-2.5 py-0.5 text-xs font-black">
+                {E.trend} {activeKid.interestRate}%/sem
+              </div>
+            )}
+          </div>
+          <div className="text-5xl font-black tracking-tight mt-1">{money(balance)}</div>
+          <div className="mt-4 flex gap-5 text-sm">
+            <div>
+              <div className="text-emerald-50/70 text-xs font-semibold">Earned ever</div>
+              <div className="font-black">{money(earned)}</div>
+            </div>
+            {activeKid.weeklyAllowance > 0 && (
+              <div>
+                <div className="text-emerald-50/70 text-xs font-semibold">Allowance</div>
+                <div className="font-black">{money(activeKid.weeklyAllowance)}/sem</div>
+              </div>
+            )}
+            <div>
+              <div className="text-emerald-50/70 text-xs font-semibold">Pending</div>
+              <div className="font-black">{activeKid.chores.filter(c=>c.status==="pending").length} chores</div>
+            </div>
+          </div>
+        </div>
+
+        {mode==="kid"
+          ? <KidView kid={activeKid} balance={balance} onMarkDone={markDone} />
+          : <ParentView data={data} setData={setData} activeKid={activeKid} patchKid={patchKid}
+              balance={balance} onApprove={approveChore} onReject={rejectChore}
+              addTxn={addTxn} toast$={toast$} />
+        }
+      </div>
+
+      {showPin && <PinModal onClose={()=>setShowPin(false)} onSubmit={pin => {
+        if (pin===data.parentPin) { setParentAuthed(true); setMode("parent"); setShowPin(false); return true; }
+        return false;
+      }} />}
+
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 cbrise pointer-events-none" style={{transform:"translateX(-50%)"}}>
+          <div className="bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 font-bold whitespace-nowrap text-sm">
+            <span className="text-xl">{toast.emoji}</span>{toast.msg}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── KID VIEW ── */
+function KidView({ kid, balance, onMarkDone }) {
+  const avail   = kid.chores.filter(c=>c.status==="available");
+  const pending = kid.chores.filter(c=>c.status==="pending");
+  return (
+    <div className="mt-5 space-y-6">
+      {kid.goals.length > 0 && (
+        <Sect icon={E.target} title="Saving up for">
+          {kid.goals.map(g => {
+            const pct = g.target > 0 ? Math.min(100,(balance/g.target)*100) : 0;
+            return (
+              <div key={g.id} className="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 mb-2 last:mb-0">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2 font-black"><span className="text-xl">{g.emoji}</span>{g.name}</div>
+                  <div className={"text-sm font-black " + (balance>=g.target ? "text-emerald-600" : "text-slate-500")}>{money(Math.min(balance,g.target))} / {money(g.target)}</div>
+                </div>
+                <div className="h-3 rounded-full bg-emerald-100 overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700" style={{width:pct+"%"}} />
+                </div>
+                {balance>=g.target && <div className="text-emerald-600 text-xs font-black mt-2">{E.spark} You can afford this!</div>}
+              </div>
+            );
+          })}
+        </Sect>
+      )}
+
+      {pending.length > 0 && (
+        <Sect icon={E.clock} title="Waiting for approval">
+          {pending.map(c => (
+            <div key={c.id} className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between mb-2 last:mb-0">
+              <div className="flex items-center gap-3"><span className="text-2xl">{c.emoji}</span><span className="font-bold">{c.name}</span></div>
+              <span className="text-amber-600 text-sm font-black">{E.clock} {money(c.value)}</span>
+            </div>
+          ))}
+        </Sect>
+      )}
+
+      <Sect icon={E.coin} title="Chores to earn money">
+        {avail.length===0
+          ? <div className="bg-white rounded-2xl p-6 text-center text-slate-400 border border-emerald-100 font-semibold">All done for now! {E.party}</div>
+          : avail.map(c => (
+            <button key={c.id} onClick={()=>onMarkDone(c.id)}
+              className="w-full mb-2 last:mb-0 bg-white hover:bg-emerald-50 active:scale-95 transition rounded-2xl p-4 flex items-center justify-between shadow-sm border border-emerald-100 text-left">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">{c.emoji}</span>
+                <div><div className="font-bold">{c.name}</div><div className="text-xs text-emerald-600 font-black">{money(c.value)}</div></div>
+              </div>
+              <span className="text-emerald-600 font-black text-sm">{E.check} I did it!</span>
+            </button>
+          ))
+        }
+      </Sect>
+
+      {kid.transactions.length > 0 && (
+        <Sect icon={E.hist} title="Recent activity">
+          <TxnList transactions={kid.transactions.slice(0,6)} />
+        </Sect>
+      )}
+    </div>
+  );
+}
+
+/* ── PARENT VIEW ── */
+function ParentView({ data, setData, activeKid, patchKid, balance, onApprove, onReject, addTxn, toast$ }) {
+  const [tab, setTab] = useState("approve");
+  const pending = activeKid.chores.filter(c=>c.status==="pending");
+  const tabs = [
+    { id:"approve",  label:"Approve",  icon:E.check,  badge:pending.length },
+    { id:"money",    label:"Money",    icon:E.down },
+    { id:"chores",   label:"Chores",   icon:E.coin },
+    { id:"goals",    label:"Goals",    icon:E.target },
+    { id:"settings", label:"Settings", icon:E.gear },
+  ];
+  return (
+    <div className="mt-5">
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map(t => (
+          <button key={t.id} onClick={()=>setTab(t.id)}
+            className={"relative whitespace-nowrap px-3 py-2 rounded-xl text-sm font-black flex items-center gap-1.5 transition " + (tab===t.id ? "bg-emerald-600 text-white shadow" : "bg-white text-emerald-700 border border-emerald-100")}>
+            <span>{t.icon}</span>{t.label}
+            {t.badge > 0 && <span className="bg-amber-400 text-amber-900 text-[10px] font-black rounded-full px-1.5 leading-5">{t.badge}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3">
+        {tab==="approve"  && <ApprovalsTab pending={pending} onApprove={onApprove} onReject={onReject} kidName={activeKid.name} />}
+        {tab==="money"    && <MoneyTab kid={activeKid} balance={balance} addTxn={addTxn} />}
+        {tab==="chores"   && <ChoresTab kid={activeKid} patchKid={patchKid} />}
+        {tab==="goals"    && <GoalsTab  kid={activeKid} patchKid={patchKid} />}
+        {tab==="settings" && <SettingsTab data={data} setData={setData} activeKid={activeKid} patchKid={patchKid} addTxn={addTxn} toast$={toast$} />}
+      </div>
+    </div>
+  );
+}
+
+function ApprovalsTab({ pending, onApprove, onReject, kidName }) {
+  if (!pending.length) return <div className="bg-white rounded-2xl p-6 text-center text-slate-400 border border-emerald-100 font-semibold">Nothing waiting from {kidName} yet.</div>;
+  return (
+    <div className="space-y-2">
+      {pending.map(c => (
+        <div key={c.id} className="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="text-2xl">{c.emoji}</span>
+            <div><div className="font-bold">{c.name}</div><div className="text-xs text-emerald-600 font-black">{money(c.value)}</div></div>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={()=>onApprove(c.id)} className="flex-1 bg-emerald-600 text-white rounded-xl py-2.5 font-black flex items-center justify-center gap-1.5 active:scale-95 transition">
+              {E.check} Approve {money(c.value)}
+            </button>
+            <button onClick={()=>onReject(c.id)} className="px-4 bg-slate-100 text-slate-600 rounded-xl py-2.5 font-bold active:scale-95 transition">Not yet</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MoneyTab({ kid, balance, addTxn }) {
+  const [payAmt, setPayAmt]         = useState("");
+  const [bonusAmt, setBonusAmt]     = useState("");
+  const [bonusLabel, setBonusLabel] = useState("");
+  const doPayout = amt => { if(amt>0){addTxn("payout",amt,"Cash paid out",E.cash);setPayAmt("");} };
+  const doBonus  = ()  => { const a=parseFloat(bonusAmt); if(a>0){addTxn("bonus",a,bonusLabel||"Bonus",E.gift);setBonusAmt("");setBonusLabel("");} };
+  return (
+    <div className="space-y-4">
+      <Card>
+        <div className="font-black flex items-center gap-2 mb-1">{E.down} Pay out cash</div>
+        <p className="text-xs text-slate-500 mb-3">Log it when you hand over real pesos — keeps the balance accurate.</p>
+        <div className="flex gap-2 mb-2">
+          <input type="number" inputMode="decimal" value={payAmt} onChange={e=>setPayAmt(e.target.value)} placeholder="MX$0"
+            className="flex-1 border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <button onClick={()=>doPayout(parseFloat(payAmt))} className="bg-emerald-600 text-white px-4 rounded-xl font-bold active:scale-95 transition">Pay</button>
+        </div>
+        <div className="flex gap-2">
+          {[50,100,200].map(q=>(
+            <button key={q} onClick={()=>doPayout(q)} className="flex-1 text-sm bg-emerald-50 text-emerald-700 rounded-lg py-2 font-bold">MX${q}</button>
+          ))}
+          <button onClick={()=>doPayout(balance)} className="flex-1 text-sm bg-emerald-50 text-emerald-700 rounded-lg py-2 font-bold">All</button>
+        </div>
+      </Card>
+      <Card>
+        <div className="font-black flex items-center gap-2 mb-3">{E.gift} Give a bonus</div>
+        <div className="space-y-2">
+          <input value={bonusLabel} onChange={e=>setBonusLabel(e.target.value)} placeholder="Reason (e.g. great report card)"
+            className="w-full border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <div className="flex gap-2">
+            <input type="number" inputMode="decimal" value={bonusAmt} onChange={e=>setBonusAmt(e.target.value)} placeholder="MX$0"
+              className="flex-1 border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            <button onClick={doBonus} className="bg-emerald-600 text-white px-4 rounded-xl font-bold active:scale-95 transition">Add</button>
+          </div>
+        </div>
+      </Card>
+      <Sect icon={E.hist} title="Full history">
+        {kid.transactions.length===0
+          ? <div className="bg-white rounded-2xl p-6 text-center text-slate-400 border border-emerald-100">No activity yet.</div>
+          : <TxnList transactions={kid.transactions} scrollable />
+        }
+      </Sect>
+    </div>
+  );
+}
+
+function ChoresTab({ kid, patchKid }) {
+  const [editing, setEditing] = useState(null);
+  const active = kid.chores.filter(c=>c.status!=="archived");
+  const save = c => {
+    const exists = kid.chores.some(x=>x.id===c.id);
+    patchKid(kid.id,{chores:exists?kid.chores.map(x=>x.id===c.id?c:x):[...kid.chores,c]});
+    setEditing(null);
+  };
+  const remove = id => patchKid(kid.id,{chores:kid.chores.filter(c=>c.id!==id)});
+  return (
+    <div className="space-y-2">
+      <button onClick={()=>setEditing({id:uid(),name:"",value:20,emoji:CHORE_EMOJIS[15],repeating:true,status:"available"})}
+        className="w-full bg-emerald-600 text-white rounded-2xl py-3 font-black flex items-center justify-center gap-1.5 active:scale-95 transition">
+        + Add a chore
+      </button>
+      {active.map(c=>(
+        <div key={c.id} className="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">{c.emoji}</span>
+            <div><div className="font-bold">{c.name}</div><div className="text-xs text-slate-500">{money(c.value)} &middot; {c.repeating?"Repeating":"One-time"}</div></div>
+          </div>
+          <div className="flex gap-1">
+            <button onClick={()=>setEditing(c)} className="p-2 text-slate-400 hover:text-emerald-600 text-lg">{E.pencil}</button>
+            <button onClick={()=>remove(c.id)} className="p-2 text-slate-400 hover:text-rose-500 text-lg">{E.trash}</button>
+          </div>
+        </div>
+      ))}
+      {editing && <ChoreEditor chore={editing} onSave={save} onClose={()=>setEditing(null)} />}
+    </div>
+  );
+}
+
+function GoalsTab({ kid, patchKid }) {
+  const [editing, setEditing] = useState(null);
+  const save = g => {
+    const exists = kid.goals.some(x=>x.id===g.id);
+    patchKid(kid.id,{goals:exists?kid.goals.map(x=>x.id===g.id?g:x):[...kid.goals,g]});
+    setEditing(null);
+  };
+  const remove = id => patchKid(kid.id,{goals:kid.goals.filter(g=>g.id!==id)});
+  return (
+    <div className="space-y-2">
+      <button onClick={()=>setEditing({id:uid(),name:"",target:200,emoji:GOAL_EMOJIS[0]})}
+        className="w-full bg-emerald-600 text-white rounded-2xl py-3 font-black flex items-center justify-center gap-1.5 active:scale-95 transition">
+        + Add a savings goal
+      </button>
+      {kid.goals.map(g=>(
+        <div key={g.id} className="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">{g.emoji}</span>
+            <div><div className="font-bold">{g.name}</div><div className="text-xs text-slate-500">Target {money(g.target)}</div></div>
+          </div>
+          <div className="flex gap-1">
+            <button onClick={()=>setEditing(g)} className="p-2 text-slate-400 hover:text-emerald-600 text-lg">{E.pencil}</button>
+            <button onClick={()=>remove(g.id)} className="p-2 text-slate-400 hover:text-rose-500 text-lg">{E.trash}</button>
+          </div>
+        </div>
+      ))}
+      {editing && (
+        <Modal onClose={()=>setEditing(null)} title={editing.name?"Edit goal":"New goal"}>
+          <div className="space-y-3">
+            <input value={editing.name} onChange={e=>setEditing({...editing,name:e.target.value})} placeholder="What's the goal? (e.g. Nintendo Switch)"
+              className="w-full border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            <input type="number" inputMode="decimal" value={editing.target} onChange={e=>setEditing({...editing,target:parseFloat(e.target.value)||0})} placeholder="Target (MX$)"
+              className="w-full border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            <div className="flex flex-wrap gap-1.5">
+              {GOAL_EMOJIS.map((em,i)=>(
+                <button key={i} onClick={()=>setEditing({...editing,emoji:em})}
+                  className={"text-xl w-9 h-9 rounded-lg grid place-items-center " + (editing.emoji===em?"bg-emerald-100 ring-2 ring-emerald-400":"bg-slate-50")}>{em}</button>
+              ))}
+            </div>
+            <button onClick={()=>editing.name.trim()&&save(editing)} className="w-full bg-emerald-600 text-white rounded-xl py-3 font-black active:scale-95 transition">Save goal</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function SettingsTab({ data, setData, activeKid, patchKid, addTxn, toast$ }) {
+  const [kidName, setKidName]     = useState(activeKid.name);
+  const [pin, setPin]             = useState(data.parentPin);
+  const [allowance, setAllowance] = useState(activeKid.weeklyAllowance||"");
+  const [interest, setInterest]   = useState(activeKid.interestRate||"");
+  const [addingKid, setAddingKid] = useState(false);
+  const [newName, setNewName]     = useState("");
+  const [newAvatar, setNewAvatar] = useState(AVATARS[0]);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(()=>{
+    setKidName(activeKid.name);
+    setAllowance(activeKid.weeklyAllowance||"");
+    setInterest(activeKid.interestRate||"");
+  },[activeKid.id]);
+
+  const saveAllowance = () => {
+    const amt=parseFloat(allowance)||0, wasOff=!activeKid.weeklyAllowance;
+    patchKid(activeKid.id,{weeklyAllowance:amt,allowanceLastPaid:amt>0&&wasOff?new Date().toISOString():activeKid.allowanceLastPaid});
+    toast$(amt>0?"Allowance set to "+money(amt)+"/week":"Allowance disabled", E.cal);
+  };
+  const saveInterest = () => {
+    const rate=parseFloat(interest)||0, wasOff=!activeKid.interestRate;
+    patchKid(activeKid.id,{interestRate:rate,interestLastPaid:rate>0&&wasOff?new Date().toISOString():activeKid.interestLastPaid});
+    toast$(rate>0?rate+"% savings bonus enabled!":"Savings bonus disabled", E.trend);
+  };
+  const payAllowanceNow = () => {
+    if(!activeKid.weeklyAllowance) return;
+    addTxn("allowance",activeKid.weeklyAllowance,"Weekly allowance",E.cal);
+    patchKid(activeKid.id,{allowanceLastPaid:new Date().toISOString()});
+    toast$("Paid "+money(activeKid.weeklyAllowance)+" allowance!", E.cal);
+  };
+  const payInterestNow = () => {
+    const bal=calcBal(activeKid.transactions);
+    if(!activeKid.interestRate||bal<=0) return;
+    const amt=Math.round(bal*activeKid.interestRate/100);
+    if(!amt) return;
+    addTxn("interest",amt,activeKid.interestRate+"% savings bonus",E.trend);
+    patchKid(activeKid.id,{interestLastPaid:new Date().toISOString()});
+    toast$(money(amt)+" savings bonus added!", E.trend);
+  };
+  const addKid = () => {
+    if(!newName.trim()) return;
+    const kid={id:uid(),name:newName.trim(),avatar:newAvatar,
+      chores:[
+        {id:uid(),name:"Make your bed",  value:10,emoji:CHORE_EMOJIS[0],repeating:true,status:"available"},
+        {id:uid(),name:"Do the dishes",  value:30,emoji:CHORE_EMOJIS[2],repeating:true,status:"available"},
+        {id:uid(),name:"Clean your room",value:50,emoji:CHORE_EMOJIS[3],repeating:true,status:"available"},
+      ],
+      transactions:[],goals:[{id:uid(),name:"Savings goal",target:500,emoji:GOAL_EMOJIS[0]}],
+      weeklyAllowance:0,allowanceLastPaid:null,interestRate:0,interestLastPaid:null,
+    };
+    setData(d=>({...d,kids:[...d.kids,kid],activeKidId:kid.id}));
+    setAddingKid(false); setNewName(""); setNewAvatar(AVATARS[0]);
+    toast$(kid.name+" added!", kid.avatar);
+  };
+  const removeKid = id => {
+    if(data.kids.length<=1) return;
+    setData(d=>{const rem=d.kids.filter(k=>k.id!==id);return{...d,kids:rem,activeKidId:rem[0].id};});
+  };
+
+  const nextAllow = activeKid.allowanceLastPaid ? fmtDay(new Date(new Date(activeKid.allowanceLastPaid).getTime()+WEEK_MS).toISOString()) : null;
+  const nextInt   = activeKid.interestLastPaid  ? fmtDay(new Date(new Date(activeKid.interestLastPaid).getTime()+WEEK_MS).toISOString())  : null;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <label className="text-xs font-black text-slate-500">Kid&rsquo;s name</label>
+        <div className="flex gap-2 mt-1">
+          <input value={kidName} onChange={e=>setKidName(e.target.value)}
+            className="flex-1 border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <button onClick={()=>kidName.trim()&&patchKid(activeKid.id,{name:kidName.trim()})} className="bg-emerald-600 text-white px-4 rounded-xl font-bold active:scale-95 transition">Save</button>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="font-black flex items-center gap-2 mb-1">{E.cal} Weekly Allowance</div>
+        <p className="text-xs text-slate-500 mb-3">Auto-added every 7 days when the app opens. Set to 0 to disable.</p>
+        <div className="flex gap-2 mb-2">
+          <input type="number" inputMode="decimal" value={allowance} onChange={e=>setAllowance(e.target.value)} placeholder="MX$ per week"
+            className="flex-1 border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <button onClick={saveAllowance} className="bg-emerald-600 text-white px-4 rounded-xl font-bold active:scale-95 transition">Set</button>
+        </div>
+        {activeKid.weeklyAllowance>0 && (
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-xs text-slate-400">{nextAllow?"Next: "+nextAllow:"Starts next week"}</span>
+            <button onClick={payAllowanceNow} className="text-xs bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1">{E.zap} Pay now</button>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <div className="font-black flex items-center gap-2 mb-1">{E.trend} Savings Bonus (Interest)</div>
+        <p className="text-xs text-slate-500 mb-2">A % of their balance added each week. Teaches compound interest! Try 5-10%.</p>
+        <div className="bg-emerald-50 rounded-xl p-3 mb-3 text-xs text-emerald-900 font-semibold">
+          Example: Joey saves MX$500, set 5% &rarr; he earns <strong>MX$25 extra</strong> that week. The next week 5% is on MX$525. It compounds!
+        </div>
+        <div className="flex gap-2 mb-2">
+          <input type="number" inputMode="decimal" value={interest} onChange={e=>setInterest(e.target.value)} placeholder="% per week (e.g. 5)"
+            className="flex-1 border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <button onClick={saveInterest} className="bg-emerald-600 text-white px-4 rounded-xl font-bold active:scale-95 transition">Set</button>
+        </div>
+        {activeKid.interestRate>0 && (
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-xs text-slate-400">{nextInt?"Next: "+nextInt:"Starts next week"}</span>
+            <button onClick={payInterestNow} className="text-xs bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1">{E.zap} Apply now</button>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <div className="font-black flex items-center gap-2 mb-3">{E.people} All Kids</div>
+        <div className="space-y-2 mb-3">
+          {data.kids.map(k=>(
+            <div key={k.id} className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">{k.avatar}</span>
+                <div><div className="font-bold text-sm">{k.name}</div><div className="text-xs text-slate-400">Balance: {money(calcBal(k.transactions))}</div></div>
+              </div>
+              {data.kids.length>1 && <button onClick={()=>removeKid(k.id)} className="p-1.5 text-slate-300 hover:text-rose-500 transition text-lg">{E.trash}</button>}
+            </div>
+          ))}
+        </div>
+        {!addingKid
+          ? <button onClick={()=>setAddingKid(true)} className="w-full bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl py-2.5 font-bold flex items-center justify-center gap-1.5">+ Add another child</button>
+          : <div className="space-y-2 border-t border-slate-100 pt-3">
+              <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Child's name"
+                className="w-full border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+              <div className="flex flex-wrap gap-1.5">
+                {AVATARS.map((a,i)=>(
+                  <button key={i} onClick={()=>setNewAvatar(a)}
+                    className={"text-xl w-9 h-9 rounded-lg grid place-items-center " + (newAvatar===a?"bg-emerald-100 ring-2 ring-emerald-400":"bg-slate-50")}>{a}</button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <button onClick={addKid} className="flex-1 bg-emerald-600 text-white rounded-xl py-2.5 font-bold active:scale-95 transition">Add</button>
+                <button onClick={()=>{setAddingKid(false);setNewName("");}} className="px-4 bg-slate-100 text-slate-600 rounded-xl py-2.5 font-bold">Cancel</button>
+              </div>
+            </div>
+        }
+      </Card>
+
+      <Card>
+        <label className="text-xs font-black text-slate-500">Parent PIN</label>
+        <div className="flex gap-2 mt-1">
+          <input value={pin} maxLength={6} type="password" onChange={e=>setPin(e.target.value.replace(/\D/g,""))}
+            className="flex-1 border border-emerald-200 rounded-xl px-3 py-2.5 tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <button onClick={()=>pin&&setData(d=>({...d,parentPin:pin}))} className="bg-emerald-600 text-white px-4 rounded-xl font-bold active:scale-95 transition">Save</button>
+        </div>
+        <p className="text-[11px] text-slate-400 mt-1">Default is 1234.</p>
+      </Card>
+
+      <div className="bg-white rounded-2xl p-4 border border-rose-100">
+        <div className="font-black text-rose-600 mb-2">Reset all data</div>
+        {!confirmReset
+          ? <button onClick={()=>setConfirmReset(true)} className="w-full bg-rose-50 text-rose-600 rounded-xl py-2.5 font-bold">Clear everything</button>
+          : <div className="flex gap-2">
+              <button onClick={()=>{setData(DEFAULT_DATA);setConfirmReset(false);}} className="flex-1 bg-rose-600 text-white rounded-xl py-2.5 font-bold">Yes, reset</button>
+              <button onClick={()=>setConfirmReset(false)} className="flex-1 bg-slate-100 rounded-xl py-2.5 font-bold">Cancel</button>
+            </div>
+        }
+      </div>
+    </div>
+  );
+}
+
+/* ── SHARED ── */
+function Sect({ icon, title, children }) {
+  return (
+    <section>
+      <div className="flex items-center gap-1.5 text-sm font-black text-emerald-800 mb-2">{icon} {title}</div>
+      {children}
+    </section>
+  );
+}
+function Card({ children }) {
+  return <div className="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100">{children}</div>;
+}
+function TxnList({ transactions, scrollable }) {
+  return (
+    <div className={"bg-white rounded-2xl shadow-sm border border-emerald-100 divide-y divide-emerald-50 " + (scrollable?"max-h-72 overflow-y-auto":"")}>
+      {transactions.map(t=>{
+        const isOut=t.type==="payout";
+        return (
+          <div key={t.id} className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xl">{t.emoji||(isOut?E.cash:E.money)}</span>
+              <div>
+                <div className="font-semibold text-sm leading-tight">{t.label}</div>
+                <div className="text-[11px] text-slate-400">{fmtDate(t.date)}</div>
+              </div>
+            </div>
+            <div className={"font-black text-sm " + (isOut?"text-rose-500":"text-emerald-600")}>
+              {isOut?"\u2212":"+"}{money(t.amount)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function Modal({ title, children, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-3xl w-full max-w-md p-5 shadow-2xl cbrise max-h-screen overflow-y-auto" onClick={ev=>ev.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-black text-lg text-emerald-800">{title}</h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 text-xl leading-none">{E.close}</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+function ChoreEditor({ chore, onSave, onClose }) {
+  const [c, setC] = useState(chore);
+  return (
+    <Modal onClose={onClose} title={chore.name?"Edit chore":"New chore"}>
+      <div className="space-y-3">
+        <input value={c.name} onChange={e=>setC({...c,name:e.target.value})} placeholder="Chore name"
+          className="w-full border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        <div>
+          <label className="text-xs font-black text-slate-500">Pays (MX$)</label>
+          <input type="number" inputMode="decimal" value={c.value} onChange={e=>setC({...c,value:parseFloat(e.target.value)||0})}
+            className="w-full mt-1 border border-emerald-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+        <div>
+          <label className="text-xs font-black text-slate-500">Icon</label>
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            {CHORE_EMOJIS.map((em,i)=>(
+              <button key={i} onClick={()=>setC({...c,emoji:em})}
+                className={"text-xl w-9 h-9 rounded-lg grid place-items-center " + (c.emoji===em?"bg-emerald-100 ring-2 ring-emerald-400":"bg-slate-50")}>{em}</button>
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-bold">
+          <input type="checkbox" checked={c.repeating} onChange={e=>setC({...c,repeating:e.target.checked})} className="w-4 h-4 accent-emerald-600" />
+          Repeating chore
+        </label>
+        <button onClick={()=>c.name.trim()&&onSave(c)} className="w-full bg-emerald-600 text-white rounded-xl py-3 font-black active:scale-95 transition">Save chore</button>
+      </div>
+    </Modal>
+  );
+}
+function PinModal({ onClose, onSubmit }) {
+  const [pin, setPin]     = useState("");
+  const [error, setError] = useState(false);
+  const submit = () => { if(!onSubmit(pin)){setError(true);setPin("");} };
+  return (
+    <Modal title="Enter Parent PIN" onClose={onClose}>
+      <div className="space-y-3">
+        <div className="flex justify-center">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-4xl grid place-items-center">{E.lock}</div>
+        </div>
+        <input autoFocus type="password" inputMode="numeric" value={pin} maxLength={6}
+          onChange={e=>{setPin(e.target.value.replace(/\D/g,""));setError(false);}}
+          onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="\u2022\u2022\u2022\u2022"
+          className={"w-full text-center text-3xl tracking-[0.6em] border rounded-xl px-3 py-3 focus:outline-none focus:ring-2 " + (error?"border-rose-400 focus:ring-rose-400":"border-emerald-200 focus:ring-emerald-400")} />
+        {error && <p className="text-rose-500 text-sm text-center font-bold">Wrong PIN &mdash; try again</p>}
+        <p className="text-[11px] text-slate-400 text-center">Default PIN is 1234</p>
+        <button onClick={submit} className="w-full bg-emerald-600 text-white rounded-xl py-3 font-black active:scale-95 transition">Unlock</button>
+      </div>
+    </Modal>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(ChoreBank,null));
+</script>
+</body>
+</html>
